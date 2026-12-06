@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuickKart - Groceries in minutes</title>
+    <meta name="theme-color" content="#f6c91f" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css?v=hero-blue-3" />
+  </head>
+  <body>
+  <div class="story-overlay" id="storyOverlay">
+    <div class="story-card">
+      <p class="story-kicker">QuickKart Story</p>
+      <h2 id="storyQuote">Loading inspiration...</h2>
+      <button class="primary-button" id="storyContinue">Continue shopping</button>
+    </div>
+  </div>
+    <header class="topbar">
+      <button class="brand" aria-label="QuickKart home" id="brandButton">
+        <span class="brand-mark">Q</span>
+        <span>QuickKart</span>
+      </button>
+
+      <button class="location" id="locationButton">
+        <span class="location-icon">⌖</span>
+        <span>
+          <small>Delivery in 8 minutes</small>
+          <strong id="locationText">HSR Layout, Bengaluru</strong>
+        </span>
+        <span class="chevron">⌄</span>
+      </button>
+
+      <label class="searchbox">
+        <span>⌕</span>
+        <input id="searchInput" type="search" placeholder="Search for groceries, health & more" autocomplete="off" />
+        <button id="voiceButton" type="button" aria-label="Voice search">◉</button>
+      </label>
+
+      <button class="login-button" id="loginButton">Login</button>
+      <button class="cart-button" id="cartButton" aria-label="Open cart">
+        <span class="cart-icon">▰</span>
+        <span id="cartLabel">My Cart</span>
+        <b id="cartCount">0</b>
+      </button>
+    </header>
+
+    <main>
+      <section class="hero" aria-label="Today's offers">
+        <button class="hero-main" id="heroShop">
+          <div>
+            <p>Freshness, delivered</p>
+            <h1>Groceries at your doorstep in 8 minutes</h1>
+            <span>Shop fresh picks <b>from ₹29</b></span>
+          </div>
+          <div class="hero-vegetables"></div>
+          <span class="leaf leaf-one"></span>
+          <span class="leaf leaf-two"></span>
+          <span class="basket">🥦🥕</span>
+        </button>
+        <div class="hero-side">
+          <button class="offer-card offer-green" data-category="Fruits & Vegetables">
+            <div><small>Season's best</small><strong>Fresh & fruity</strong><span>Up to 30% off</span></div>
+            <b>🍎</b>
+          </button>
+          <button class="offer-card offer-yellow" data-category="Health & Nutrition">
+            <div><small>Daily wellness</small><strong>Healthy finds</strong><span>New superfoods</span></div>
+            <b>🌿</b>
+          </button>
+        </div>
+      </section>
+
+      <section class="category-section">
+        <div class="section-heading">
+          <h2>Shop by category</h2>
+          <button id="viewAllCategories">See all</button>
+        </div>
+        <div class="category-grid" id="categoryGrid"></div>
+      </section>
+
+      <section class="promo-row" id="healthPromo">
+        <button class="wellness-card" data-category="Health & Nutrition">
+          <span class="wellness-icon">♥</span>
+          <div><small>HEALTH CORNER</small><strong>Eat healthy, live better</strong><p>Explore sugar-free, organic & protein picks</p></div>
+          <b>Explore →</b>
+        </button>
+      </section>
+
+      <section class="products-section" id="productsSection">
+        <div class="section-heading product-heading">
+          <div><h2 id="productsTitle">Bestsellers</h2><p id="productsSubtitle">Popular picks near you</p></div>
+          <div class="sort-controls">
+            <select id="sortSelect" aria-label="Sort products">
+              <option value="popular">Popular</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+              <option value="discount">Highest discount</option>
+            </select>
+          </div>
+        </div>
+        <div class="active-filters" id="activeFilters"></div>
+        <div class="product-grid" id="productGrid"></div>
+      </section>
+    </main>
+
+    <button class="assistant-fab" id="assistantButton" aria-label="Open AI shopping assistant">
+      <span class="sparkle">✦</span><span>Ask AI</span>
+    </button>
+
+    <div class="overlay" id="overlay"></div>
+
+    <aside class="cart-drawer" id="cartDrawer" aria-label="Shopping cart">
+      <div class="drawer-header">
+        <div><h2>My Cart</h2><p id="cartSubtitle">0 items</p></div>
+        <button class="close-button" id="closeCart" aria-label="Close cart">×</button>
+      </div>
+      <div class="delivery-banner">
+        <span>⚡</span><div><strong>Delivery in 8 minutes</strong><small>Shipment of 1 item</small></div>
+      </div>
+      <div class="cart-items" id="cartItems"></div>
+      <div class="cart-empty" id="cartEmpty">
+        <div>🛒</div><h3>Your cart is empty</h3><p>Add fresh groceries to get started</p>
+      </div>
+      <div class="coupon-card" id="couponCard">
+        <span>🎟</span><div><strong>Apply coupon</strong><small id="couponStatus">Get up to ₹100 off</small></div><button id="applyCoupon">Apply</button>
+      </div>
+      <div class="bill" id="bill"></div>
+      <button class="checkout-button" id="checkoutButton" disabled>
+        <span><small>To pay</small><strong id="checkoutTotal">₹0</strong></span>
+        <b>Proceed →</b>
+      </button>
+    </aside>
+
+    <div class="assistant-panel" id="assistantPanel" aria-label="AI shopping assistant">
+      <div class="assistant-header">
+        <div class="assistant-avatar">✦</div>
+        <div><h3>QuickKart AI</h3><p><span></span> Ready to help</p></div>
+        <button id="closeAssistant" aria-label="Close assistant">×</button>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-message bot">Hi! Tell me what you're cooking or looking for, and I'll add the right groceries.</div>
+        <div class="suggestion-row">
+          <button data-prompt="Ingredients for pasta dinner">Pasta dinner</button>
+          <button data-prompt="Healthy snacks under 200">Healthy snacks</button>
+          <button data-prompt="Items for biryani">Biryani ingredients</button>
+        </div>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" placeholder="Ask for recipes or products..." autocomplete="off" />
+        <button type="submit" aria-label="Send">➤</button>
+      </form>
+    </div>
+
+    <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <button class="modal-close" id="closeAccountModal" type="button" aria-label="Close account">×</button>
+      <div class="auth-icon">▰</div>
+      <h2 id="authTitle">Create your account</h2>
+      <p id="authDescription">Create an account to continue to checkout.</p>
+      <form id="accountForm">
+        <label class="account-name-field">Full name
+          <input id="accountNameInput" autocomplete="name" placeholder="Your name" required />
+        </label>
+        <label class="phone-field"><span>+91</span><input id="phoneInput" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" required /></label>
+        <button class="primary-button" id="sendOtpButton" type="submit">Create account</button>
+      </form>
+      <small class="account-demo-note">Demo account only: details stay in this browser session; no OTP is sent or verified.</small>
+    </div>
+
+    <div class="modal detail-modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <button class="modal-close" id="closeDetailModal" aria-label="Close details">×</button>
+      <div class="detail-emoji" id="detailEmoji">🛍️</div>
+      <p class="detail-kicker" id="detailKicker">QuickKart</p>
+      <h2 id="detailTitle">Discover</h2>
+      <p id="detailDescription">Explore this selection.</p>
+      <div class="detail-meta" id="detailMeta"></div>
+      <button class="primary-button" id="detailAction">Explore section</button>
+    </div>
+
+    <div class="modal checkout-modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+      <button class="modal-close" data-close-modal aria-label="Close checkout">×</button>
+      <form id="checkoutForm">
+        <p class="checkout-kicker">QUICKKART CHECKOUT</p>
+        <h2 id="checkoutTitle">Where should we deliver?</h2>
+        <p class="checkout-intro">Add your contact and address details. Your order is usually at your door in 8 minutes.</p>
+
+        <div class="checkout-fields">
+          <label class="checkout-field">Full name
+            <input id="deliveryName" name="name" autocomplete="name" placeholder="Name on the order" required />
+          </label>
+          <label class="checkout-field">Mobile number
+            <input id="deliveryPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" required />
+          </label>
+          <label class="checkout-field checkout-field-wide">Flat, house no. and street
+            <input id="deliveryStreet" name="street" autocomplete="street-address" placeholder="e.g. 12, 4th Main Road" required />
+          </label>
+          <label class="checkout-field">Area / locality
+            <input id="deliveryArea" name="area" autocomplete="address-level2" placeholder="e.g. HSR Layout" required />
+          </label>
+          <label class="checkout-field">Pincode
+            <input id="deliveryPincode" name="pincode" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit pincode" required />
+          </label>
+          <label class="checkout-field checkout-field-wide">Landmark <span>(optional)</span>
+            <input id="deliveryLandmark" name="landmark" placeholder="Nearby landmark or delivery instructions" />
+          </label>
+        </div>
+
+        <fieldset class="payment-options">
+          <legend>Payment method</legend>
+          <label class="payment-option">
+            <input type="radio" name="payment" value="upi" required />
+            <span class="payment-icon">📱</span>
+            <span><strong>UPI</strong><small>Demo payment · no money will be charged</small></span>
+          </label>
+          <label class="payment-option">
+            <input type="radio" name="payment" value="card" required />
+            <span class="payment-icon">💳</span>
+            <span><strong>Credit / debit card</strong><small>Demo payment · no card details or charge</small></span>
+          </label>
+        </fieldset>
+
+        <div class="checkout-order-summary">
+          <div class="checkout-summary-heading"><strong>Order summary</strong><span id="checkoutItemCount">0 items</span></div>
+          <div id="checkoutSummaryItems"></div>
+          <div class="checkout-summary-total"><span>Total to pay</span><strong id="checkoutFormTotal">₹0</strong></div>
+        </div>
+        <p class="checkout-demo-note">Demo checkout only: confirming simulates payment success. No payment is processed. A payment provider and secure backend are required for real payments.</p>
+        <button class="primary-button checkout-submit" type="submit" id="placeOrderButton">Select a payment method</button>
+      </form>
+
+      <div class="checkout-confirmation" id="checkoutConfirmation" hidden>
+        <div class="checkout-success">✓</div>
+        <p class="checkout-kicker">ORDER PLACED</p>
+        <h2 id="confirmationTitle">Thank you!</h2>
+        <p id="confirmationMessage"></p>
+        <div class="confirmation-address" id="confirmationAddress"></div>
+        <div class="tracking">
+          <div class="tracking-line"><span class="active"></span><span></span><span></span></div>
+          <div class="tracking-labels"><strong>Confirmed</strong><span>Packed</span><span>On the way</span></div>
+        </div>
+        <button class="primary-button" id="finishOrderButton">Continue shopping</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

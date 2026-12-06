@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+coverage/
+*.log
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+apps/web/prisma/generated/
+apps/web/AGENTS.md
+.kilo/
+.playwright-mcp/

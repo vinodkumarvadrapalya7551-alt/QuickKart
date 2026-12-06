@@ -1,0 +1,25 @@
+{
+  "name": "quickkart-platform",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "overrides": {
+    "effect": "^3.22.1"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace @quickkart/web",
+    "build": "npm run build --workspace @quickkart/web",
+    "lint": "npm run lint --workspace @quickkart/web",
+    "typecheck": "npm run typecheck --workspace @quickkart/web",
+    "db:generate": "npm run db:generate --workspace @quickkart/web",
+    "db:migrate": "npm run db:migrate --workspace @quickkart/web",
+    "db:seed": "npm run db:seed --workspace @quickkart/web"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true
+  }
+}

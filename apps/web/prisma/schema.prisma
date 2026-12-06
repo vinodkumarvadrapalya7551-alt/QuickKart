@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+  CATALOG_MANAGER
+  ORDER_MANAGER
+  SUPPORT
+}
+
+enum OrderStatus {
+  PAYMENT_PENDING
+  CONFIRMED
+  PICKING
+  PACKED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  FAILED
+}
+
+model User {
+  id                 String        @id @default(uuid()) @db.Uuid
+  phone              String        @unique @db.VarChar(16)
+  email              String?       @unique @db.VarChar(254)
+  passwordHash       String?       @db.VarChar(255)
+  name               String?       @db.VarChar(120)
+  role               UserRole      @default(CUSTOMER)
+  mfaEnabled         Boolean       @default(false)
+  mfaSecretEncrypted String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  addresses          Address[]
+  orders             Order[]
+  notifications      NotificationOutbox[]
+
+  @@index([role])
+}
+
+model Address {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  label      String   @default("Home") @db.VarChar(40)
+  recipient  String   @db.VarChar(120)
+  phone      String   @db.VarChar(16)
+  street     String   @db.VarChar(240)
+  locality   String   @db.VarChar(120)
+  landmark   String?  @db.VarChar(160)
+  pincode    String   @db.VarChar(6)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders     Order[]
+
+  @@index([userId])
+}
+
+model Category {
+  id        String    @id @default(uuid()) @db.Uuid
+  slug      String    @unique @db.VarChar(80)
+  name      String    @db.VarChar(100)
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id          String    @id @default(uuid()) @db.Uuid
+  sku         String    @unique @db.VarChar(80)
+  name        String    @db.VarChar(180)
+  description String    @default("") @db.VarChar(1000)
+  brand       String    @default("") @db.VarChar(100)
+  unit        String    @db.VarChar(60)
+  pricePaise  Int
+  mrpPaise    Int
+  stock       Int       @default(0)
+  imageUrl    String?   @db.VarChar(500)
+  tags        String[]  @default([])
+  isActive    Boolean   @default(true)
+  categoryId  String    @db.Uuid
+  category    Category  @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  orderItems  OrderItem[]
+
+  @@index([categoryId, isActive])
+  @@index([name])
+}
+
+model Coupon {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique @db.VarChar(40)
+  discountBps    Int
+  maxDiscountPaise Int
+  minimumPaise   Int      @default(0)
+  active         Boolean  @default(true)
+  expiresAt      DateTime?
+  createdAt      DateTime @default(now())
+}
+
+model Order {
+  id                String        @id @default(uuid()) @db.Uuid
+  publicId          String        @unique @db.VarChar(24)
+  userId            String        @db.Uuid
+  addressId         String        @db.Uuid
+  status            OrderStatus   @default(PAYMENT_PENDING)
+  subtotalPaise     Int
+  discountPaise     Int           @default(0)
+  deliveryPaise     Int           @default(0)
+  handlingPaise     Int           @default(0)
+  totalPaise        Int
+  couponCode        String?       @db.VarChar(40)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  user              User          @relation(fields: [userId], references: [id])
+  address           Address       @relation(fields: [addressId], references: [id])
+  items             OrderItem[]
+  payment           Payment?
+  notifications     NotificationOutbox[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id              String  @id @default(uuid()) @db.Uuid
+  orderId         String  @db.Uuid
+  productId       String  @db.Uuid
+  skuSnapshot     String  @db.VarChar(80)
+  nameSnapshot    String  @db.VarChar(180)
+  unitSnapshot    String  @db.VarChar(60)
+  quantity        Int
+  unitPricePaise  Int
+  order           Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product         Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
+
+model Payment {
+  id                  String          @id @default(uuid()) @db.Uuid
+  orderId             String          @unique @db.Uuid
+  provider            PaymentProvider
+  status              PaymentStatus   @default(CREATED)
+  amountPaise         Int
+  gatewayOrderId      String?         @unique @db.VarChar(100)
+  gatewayPaymentId    String?         @unique @db.VarChar(100)
+  lastWebhookEventId  String?         @unique @db.VarChar(120)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  order               Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorId     String?  @db.Uuid
+  action      String   @db.VarChar(100)
+  resource    String   @db.VarChar(120)
+  resourceId  String?  @db.VarChar(120)
+  ipAddress   String?  @db.VarChar(64)
+  details     Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
+
+model NotificationOutbox {
+  id            String             @id @default(uuid()) @db.Uuid
+  eventKey      String             @unique @db.VarChar(160)
+  userId        String             @db.Uuid
+  orderId       String             @db.Uuid
+  status        NotificationStatus @default(PENDING)
+  attemptCount  Int                @default(0)
+  nextAttemptAt DateTime           @default(now())
+  lockedAt      DateTime?
+  deliveredAt   DateTime?
+  lastError     String?            @db.VarChar(500)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order         Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+}
