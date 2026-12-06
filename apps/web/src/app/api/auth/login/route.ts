@@ -9,6 +9,7 @@ import { trustedClientIp } from "@/lib/auth/authorization";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getPrisma } from "@/lib/prisma";
 import { parseJson } from "@/lib/request";
+import { isDemoEmail } from "@/lib/demo-accounts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,15 +37,18 @@ export async function POST(request: NextRequest) {
       throw new ApiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect");
     }
 
+    const demo = isDemoEmail(user.email);
     const token = await createSessionToken({
       userId: user.id,
       role: user.role,
-      mfaVerified: user.role === "CUSTOMER",
+      // Public demo staff accounts skip MFA so anyone can explore the admin console.
+      mfaVerified: user.role === "CUSTOMER" || demo,
+      demo,
     });
     const response = NextResponse.json({
       ok: true,
-      mfaRequired: user.mfaEnabled,
-      user: { name: user.name ?? "", phone: user.phone, email: user.email },
+      mfaRequired: user.mfaEnabled && !demo,
+      user: { name: user.name ?? "", phone: user.phone, email: user.email, role: user.role },
     }, { headers: { "Cache-Control": "no-store" } });
     setSessionCookie(response, token);
     return response;

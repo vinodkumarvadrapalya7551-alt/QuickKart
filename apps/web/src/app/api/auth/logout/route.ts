@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { jwtVerify } from "jose";
 import { clearSessionCookie } from "@/lib/auth/session";
-import { getRedis } from "@/lib/redis";
+import { getKv } from "@/lib/kv";
 
 const COOKIE_NAME = "quickkart_session";
 
@@ -24,7 +24,7 @@ export async function POST() {
   let revokeFailed = false;
   if (sessionId) {
     try {
-      await getRedis().del(`session:${sessionId}`);
+      await getKv().del(`session:${sessionId}`);
     } catch {
       revokeFailed = true;
     }

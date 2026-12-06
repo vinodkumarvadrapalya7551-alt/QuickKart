@@ -155,3 +155,10 @@ button { cursor: pointer; }
   .flow-form { grid-template-columns: 1fr; }
   .flow-form .field-wide,.flow-form > .checkout-button,.payment-choice,.payment-summary,.dev-code,.text-button { grid-column: auto; }
 }
+.demo-accounts { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e5ebe6; }
+.demo-accounts > p { margin: 0 0 8px; color: #536158; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.demo-accounts > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.demo-accounts button { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid #dbe4dd; border-radius: 9px; background: #f7faf8; text-align: left; cursor: pointer; }
+.demo-accounts button:hover, .demo-accounts button:focus-visible { border-color: var(--green); background: white; }
+.demo-accounts strong { color: var(--green); font-size: 11px; }
+.demo-accounts span { color: #6b776f; font-size: 9px; word-break: break-all; }

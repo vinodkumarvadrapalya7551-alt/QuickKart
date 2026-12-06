@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import type { CatalogProduct } from "@/lib/demo-products";
 import CatalogAssistant from "@/components/catalog-assistant";
+import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
 
 const categories = ["All", "Fruits & Vegetables", "Dairy & Eggs", "Staples", "Snacks", "Health & Nutrition"];
 const emojiByCategory: Record<string, string> = {
@@ -15,7 +16,7 @@ const emojiByCategory: Record<string, string> = {
   "Health & Nutrition": "🌿",
 };
 
-type Account = { name: string; phone: string; email: string };
+type Account = { name: string; phone: string; email: string; role?: string };
 type OrderPayment = {
   orderId: string;
   gatewayOrderId: string;
@@ -208,6 +209,10 @@ export default function Storefront({ products: initialProducts }: { products: Ca
           : { email: accountEmail, password: accountPassword }),
       });
       const nextAccount = result.user;
+      if (nextAccount.role && nextAccount.role !== "CUSTOMER") {
+        window.location.assign("/admin");
+        return;
+      }
       setAccount(nextAccount);
       setAddress((current) => ({
         ...current,
@@ -401,7 +406,21 @@ export default function Storefront({ products: initialProducts }: { products: Ca
             {message && <p className="form-message field-wide" role="alert">{message}</p>}
             <button className="checkout-button" disabled={busy}>{busy ? "Please wait…" : accountMode === "register" ? "Create account and continue" : "Sign in and continue"}</button>
           </form>
-          <small className="demo-caption">Use a password with at least 8 characters. Your password is stored as a salted hash.</small>
+          {accountMode === "login" && (
+            <div className="demo-accounts" aria-label="Demo accounts">
+              <p>Try a demo account</p>
+              <div>
+                {DEMO_ACCOUNTS.map((demo) => (
+                  <button key={demo.email} type="button" onClick={() => { setAccountEmail(demo.email); setAccountPassword(demo.password); setMessage(""); }}>
+                    <strong>{demo.label}</strong>
+                    <span>{demo.email}</span>
+                    <span>{demo.password}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <small className="demo-caption">{accountMode === "login" ? "Pick a demo account to fill in its email and password, then sign in. Staff accounts open the admin console." : "Use a password with at least 8 characters. Your password is stored as a salted hash."}</small>
         </section>
       )}
       {checkoutOpen && (

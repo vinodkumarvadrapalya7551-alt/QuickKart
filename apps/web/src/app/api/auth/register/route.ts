@@ -10,6 +10,7 @@ import { trustedClientIp } from "@/lib/auth/authorization";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getPrisma } from "@/lib/prisma";
 import { parseJson } from "@/lib/request";
+import { isDemoEmail } from "@/lib/demo-accounts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,9 @@ export async function POST(request: NextRequest) {
   try {
     await enforceRateLimit(`auth:register:${trustedClientIp(request)}`, 8, 60 * 60);
     const body = await parseJson(request, requestSchema);
+    if (isDemoEmail(body.email)) {
+      throw new ApiError(400, "RESERVED_EMAIL", "This email domain is reserved for demo accounts");
+    }
     const phone = normalizeIndianPhone(body.phone);
     const prisma = getPrisma();
     const existing = await prisma.user.findFirst({
@@ -56,7 +60,7 @@ export async function POST(request: NextRequest) {
     });
     const response = NextResponse.json({
       ok: true,
-      user: { name: user.name ?? body.name, phone: user.phone, email: user.email ?? body.email },
+      user: { name: user.name ?? body.name, phone: user.phone, email: user.email ?? body.email, role: user.role },
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
     setSessionCookie(response, token);
     return response;

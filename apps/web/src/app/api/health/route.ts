@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPrisma } from "@/lib/prisma";
-import { getRedis } from "@/lib/redis";
+import { getKv } from "@/lib/kv";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const [databaseResult, redisResult] = await Promise.allSettled([
     (async () => getPrisma().$queryRaw`SELECT 1`)(),
-    (async () => getRedis().ping())(),
+    (async () => getKv().ping())(),
   ]);
   const checks = {
     database: databaseResult.status === "fulfilled" ? "ok" : "unavailable",

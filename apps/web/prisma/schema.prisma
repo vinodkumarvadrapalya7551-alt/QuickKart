@@ -209,3 +209,12 @@ model NotificationOutbox {
 
   @@index([status, nextAttemptAt])
 }
+
+/// Key/value store used for sessions, carts and rate limits when REDIS_URL is not configured.
+model KvEntry {
+  key       String   @id @db.VarChar(255)
+  value     String
+  expiresAt DateTime?
+
+  @@index([expiresAt])
+}

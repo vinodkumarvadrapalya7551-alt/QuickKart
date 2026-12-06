@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
+import { getConnectionString } from "@netlify/database";
 
 const globalForPrisma = globalThis as typeof globalThis & {
   quickkartPrisma?: PrismaClient;
@@ -8,7 +9,7 @@ const globalForPrisma = globalThis as typeof globalThis & {
 export function getPrisma(): PrismaClient {
   if (globalForPrisma.quickkartPrisma) return globalForPrisma.quickkartPrisma;
 
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = process.env.DATABASE_URL || netlifyDatabaseUrl();
   if (!connectionString) {
     throw new Error("DATABASE_URL is required to access the database");
   }
@@ -21,4 +22,13 @@ export function getPrisma(): PrismaClient {
 
 export async function disconnectPrisma(): Promise<void> {
   await globalForPrisma.quickkartPrisma?.$disconnect();
+}
+
+// Netlify Database injects its connection string automatically on Netlify.
+function netlifyDatabaseUrl(): string | undefined {
+  try {
+    return getConnectionString() || undefined;
+  } catch {
+    return undefined;
+  }
 }

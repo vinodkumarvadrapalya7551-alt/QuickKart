@@ -4,7 +4,7 @@ import { apiErrorResponse } from "@/lib/api-response";
 import { ApiError } from "@/lib/api-error";
 import { requireUserSession } from "@/lib/auth/authorization";
 import { getPrisma } from "@/lib/prisma";
-import { getRedis } from "@/lib/redis";
+import { getKv } from "@/lib/kv";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { parseJson } from "@/lib/request";
 
@@ -24,7 +24,7 @@ export async function GET() {
   try {
     const session = await requireUserSession();
     await enforceRateLimit(`cart:read:${session.userId}`, 120, 60);
-    const raw = await getRedis().get(cartKey(session.userId));
+    const raw = await getKv().get(cartKey(session.userId));
     const items = raw ? itemsSchema.safeParse(JSON.parse(raw)) : { success: true as const, data: [] };
     if (!items.success) throw new ApiError(500, "CART_DATA_INVALID", "Stored cart data is invalid");
 
@@ -68,7 +68,7 @@ export async function PUT(request: NextRequest) {
     if (items.some((item) => (availableBySku.get(item.sku) || 0) < item.quantity)) {
       throw new ApiError(409, "OUT_OF_STOCK", "A product no longer has enough stock");
     }
-    await getRedis().set(cartKey(session.userId), JSON.stringify(items), "EX", 7 * 24 * 60 * 60);
+    await getKv().set(cartKey(session.userId), JSON.stringify(items), 7 * 24 * 60 * 60);
     return NextResponse.json({ ok: true, itemCount: items.reduce((sum, item) => sum + item.quantity, 0) });
   } catch (error) {
     return apiErrorResponse(error);
@@ -79,7 +79,7 @@ export async function DELETE() {
   try {
     const session = await requireUserSession();
     await enforceRateLimit(`cart:clear:${session.userId}`, 30, 60);
-    await getRedis().del(cartKey(session.userId));
+    await getKv().del(cartKey(session.userId));
     return NextResponse.json({ ok: true });
   } catch (error) {
     return apiErrorResponse(error);
