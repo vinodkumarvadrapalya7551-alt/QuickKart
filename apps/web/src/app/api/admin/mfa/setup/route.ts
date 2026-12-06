@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/api-error";
 import { requireAdminSetupSession } from "@/lib/auth/authorization";
 import { encryptMfaSecret } from "@/lib/auth/mfa";
 import { getPrisma } from "@/lib/prisma";
-import { getRedis } from "@/lib/redis";
+import { getKv } from "@/lib/kv";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { parseJson } from "@/lib/request";
 
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       secret,
     });
     try {
-      await getRedis().set(`mfa:pending:${session.userId}`, secret.base32, "EX", 600);
+      await getKv().set(`mfa:pending:${session.userId}`, secret.base32, 600);
     } catch {
       throw new ApiError(503, "MFA_SETUP_UNAVAILABLE", "Administrator MFA setup is temporarily unavailable");
     }
@@ -54,8 +54,8 @@ export async function PUT(request: NextRequest) {
     const session = await requireAdminSetupSession(request);
     const { code } = await parseJson(request, verifySchema);
     await enforceRateLimit(`admin:mfa:setup:verify:${session.userId}`, 8, 10 * 60);
-    const redis = getRedis();
-    const pendingSecret = await redis.get(`mfa:pending:${session.userId}`);
+    const kv = getKv();
+    const pendingSecret = await kv.get(`mfa:pending:${session.userId}`);
     if (!pendingSecret) throw new ApiError(410, "MFA_SETUP_EXPIRED", "Restart administrator MFA setup");
 
     const totp = new TOTP({
@@ -73,7 +73,7 @@ export async function PUT(request: NextRequest) {
       where: { id: session.userId },
       data: { mfaEnabled: true, mfaSecretEncrypted: encryptMfaSecret(pendingSecret) },
     });
-    await redis.del(`mfa:pending:${session.userId}`);
+    await kv.del(`mfa:pending:${session.userId}`);
     return NextResponse.json({ ok: true, message: "Administrator MFA is enabled" });
   } catch (error) {
     return apiErrorResponse(error);

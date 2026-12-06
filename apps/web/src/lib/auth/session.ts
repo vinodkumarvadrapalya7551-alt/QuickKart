@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import type { UserRole } from "@prisma/client";
-import { getRedis } from "@/lib/redis";
+import { getKv } from "@/lib/kv";
 import { ApiError } from "@/lib/api-error";
 
 const COOKIE_NAME = "quickkart_session";
@@ -13,6 +13,8 @@ export type Session = {
   userId: string;
   role: UserRole;
   mfaVerified: boolean;
+  /** Public demo account (skips the admin IP allow-list). */
+  demo?: boolean;
 };
 
 function sessionKey(): Uint8Array {
@@ -24,11 +26,11 @@ function sessionKey(): Uint8Array {
 export async function createSessionToken(session: Session): Promise<string> {
   const sessionId = randomUUID();
   try {
-    await getRedis().set(`session:${sessionId}`, session.userId, "EX", SESSION_TTL_SECONDS);
+    await getKv().set(`session:${sessionId}`, session.userId, SESSION_TTL_SECONDS);
   } catch {
     throw new ApiError(503, "SESSION_STORE_UNAVAILABLE", "Sign-in is temporarily unavailable");
   }
-  return new SignJWT({ role: session.role, mfa: session.mfaVerified })
+  return new SignJWT({ role: session.role, mfa: session.mfaVerified, demo: session.demo === true })
     .setProtectedHeader({ alg: "HS256" })
     .setJti(sessionId)
     .setSubject(session.userId)
@@ -79,9 +81,9 @@ export async function getSession(): Promise<Session | null> {
   const roles: UserRole[] = ["CUSTOMER", "ADMIN", "CATALOG_MANAGER", "ORDER_MANAGER", "SUPPORT"];
   if (!roles.includes(payload.role as UserRole)) return null;
   try {
-    if (await getRedis().get(`session:${payload.jti}`) !== payload.sub) return null;
+    if (await getKv().get(`session:${payload.jti}`) !== payload.sub) return null;
   } catch {
     throw new ApiError(503, "SESSION_STORE_UNAVAILABLE", "Session service is temporarily unavailable");
   }
-  return { userId: payload.sub, role: payload.role as UserRole, mfaVerified: payload.mfa };
+  return { userId: payload.sub, role: payload.role as UserRole, mfaVerified: payload.mfa, demo: payload.demo === true };
 }

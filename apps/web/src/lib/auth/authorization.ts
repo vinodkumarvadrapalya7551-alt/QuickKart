@@ -12,7 +12,8 @@ export function trustedClientIp(request: NextRequest): string {
     || "127.0.0.1";
 }
 
-export function assertAdminIp(request: NextRequest): void {
+export function assertAdminIp(request: NextRequest, session?: { demo?: boolean }): void {
+  if (session?.demo) return;
   const allowList = (process.env.ADMIN_ALLOWED_IPS || "")
     .split(",")
     .map((ip) => ip.trim())
@@ -32,14 +33,14 @@ export async function requireUserSession(): Promise<NonNullable<Awaited<ReturnTy
 export async function requireAdminSetupSession(request: NextRequest) {
   const session = await requireUserSession();
   if (!ADMIN_ROLES.includes(session.role)) throw new ApiError(403, "FORBIDDEN", "Administrator access is required");
-  assertAdminIp(request);
+  assertAdminIp(request, session);
   return session;
 }
 
 export async function requireAdminMfaSession(request: NextRequest) {
   const session = await requireUserSession();
   if (!ADMIN_ROLES.includes(session.role)) throw new ApiError(403, "FORBIDDEN", "Administrator access is required");
-  assertAdminIp(request);
+  assertAdminIp(request, session);
   return session;
 }
 
