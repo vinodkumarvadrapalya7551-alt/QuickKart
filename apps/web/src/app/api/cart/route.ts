@@ -7,14 +7,15 @@ import { getPrisma } from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { parseJson } from "@/lib/request";
+import { MAX_CART_LINES, MAX_ITEM_QUANTITY } from "@/lib/orders/pricing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const itemsSchema = z.array(z.object({
   sku: z.string().trim().min(1).max(80),
-  quantity: z.number().int().min(1).max(20),
-}).strict()).max(30).refine((items) => new Set(items.map((item) => item.sku)).size === items.length);
+  quantity: z.number().int().min(1).max(MAX_ITEM_QUANTITY),
+}).strict()).max(MAX_CART_LINES).refine((items) => new Set(items.map((item) => item.sku)).size === items.length);
 
 function cartKey(userId: string): string {
   return `cart:v1:${userId}`;

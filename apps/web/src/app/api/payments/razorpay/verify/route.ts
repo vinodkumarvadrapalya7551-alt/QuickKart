@@ -108,7 +108,10 @@ export async function POST(request: NextRequest) {
         where: { id: payment.id },
         data: { gatewayPaymentId: providerPayment.id, status: PaymentStatus.FAILED },
       });
-      return NextResponse.json({ status: "FAILED", orderId: payment.order.publicId }, { status: 402 });
+      return NextResponse.json(
+        { status: "FAILED", orderId: payment.order.publicId },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     throw new ApiError(409, "PAYMENT_NOT_COMPLETE", "Payment has not completed");
   } catch (error) {

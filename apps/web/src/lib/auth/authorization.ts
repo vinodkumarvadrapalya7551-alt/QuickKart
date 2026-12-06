@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import type { NextRequest } from "next/server";
 import type { UserRole } from "@prisma/client";
 import { ApiError } from "@/lib/api-error";
@@ -6,10 +7,11 @@ import { getSession } from "@/lib/auth/session";
 const ADMIN_ROLES: UserRole[] = ["ADMIN", "CATALOG_MANAGER", "ORDER_MANAGER", "SUPPORT"];
 
 export function trustedClientIp(request: NextRequest): string {
-  return request.headers.get("cf-connecting-ip")
-    || request.headers.get("x-real-ip")
-    || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    || "127.0.0.1";
+  for (const header of ["cf-connecting-ip", "x-real-ip"]) {
+    const value = request.headers.get(header)?.trim();
+    if (value && isIP(value)) return value;
+  }
+  return process.env.NODE_ENV === "production" ? "unknown" : "127.0.0.1";
 }
 
 export function assertAdminIp(request: NextRequest): void {

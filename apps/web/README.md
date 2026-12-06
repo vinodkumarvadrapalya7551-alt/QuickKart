@@ -16,7 +16,7 @@ The Compose credentials are for loopback-only local development; never reuse the
 
 ## Security status
 
-The app sends HSTS and baseline browser security headers in production and redirects requests to HTTPS. Production startup and operational readiness still depend on configuring a trusted proxy, provider credentials, session signing keys, admin MFA/IP allow-lists, monitoring, backups, and migrations.
+The app sends HSTS and baseline browser security headers in production and redirects requests to HTTPS. Production startup and operational readiness still depend on configuring a trusted proxy, provider credentials, session signing keys, admin MFA/IP allow-lists, monitoring, backups, and migrations. The proxy must overwrite `CF-Connecting-IP` or `X-Real-IP`, the application intentionally ignores the spoofable `X-Forwarded-For` chain, and the origin must not be directly reachable around that proxy. In development, sessions use process-local memory, rate limits fall back to process-local memory when Redis is unavailable, and a missing session secret is generated in memory. Those development values are lost when the server restarts; production continues to require Redis and an explicitly configured session secret.
 
 Customer accounts use email/password sign-up and sign-in; passwords are stored as salted scrypt hashes. Razorpay payments, LLM calls, and SMS are inactive until their provider credentials and endpoints are configured. Payment secrets and card data must remain server-side; card entry must be hosted by Razorpay. The storefront uses seed/demo data when the database is unavailable and does not claim that a real customer account or payment has been created.
 

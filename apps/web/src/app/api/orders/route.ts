@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api-error";
 import { requireUserSession } from "@/lib/auth/authorization";
 import { normalizeIndianPhone } from "@/lib/auth/phone";
 import { cancelUnpaidOrder } from "@/lib/orders/inventory";
+import { calculateOrderFees, MAX_CART_LINES, MAX_ITEM_QUANTITY } from "@/lib/orders/pricing";
 import { createRazorpayOrder } from "@/lib/payments/razorpay";
 import { getPrisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -26,8 +27,8 @@ const checkoutSchema = z.object({
   }).strict(),
   items: z.array(z.object({
     sku: z.string().trim().min(1).max(80),
-    quantity: z.number().int().min(1).max(20),
-  }).strict()).min(1).max(30).refine((items) => new Set(items.map((item) => item.sku)).size === items.length),
+    quantity: z.number().int().min(1).max(MAX_ITEM_QUANTITY),
+  }).strict()).min(1).max(MAX_CART_LINES).refine((items) => new Set(items.map((item) => item.sku)).size === items.length),
   couponCode: z.string().trim().max(40).optional(),
 }).strict();
 
@@ -86,8 +87,7 @@ export async function POST(request: NextRequest) {
         );
         couponCode = coupon.code;
       }
-      const deliveryPaise = subtotalPaise > 0 && subtotalPaise < 19_900 ? 2_500 : 0;
-      const handlingPaise = subtotalPaise > 0 ? 400 : 0;
+      const { deliveryPaise, handlingPaise } = calculateOrderFees(subtotalPaise);
       const totalPaise = subtotalPaise - discountPaise + deliveryPaise + handlingPaise;
       const address = await transaction.address.create({
         data: {

@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
+import { ApiError } from "@/lib/api-error";
 
 const globalForPrisma = globalThis as typeof globalThis & {
   quickkartPrisma?: PrismaClient;
@@ -10,7 +11,7 @@ export function getPrisma(): PrismaClient {
 
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
-    throw new Error("DATABASE_URL is required to access the database");
+    throw new ApiError(503, "DATABASE_NOT_CONFIGURED", "Database service is unavailable. Configure DATABASE_URL and start PostgreSQL.");
   }
 
   const adapter = new PrismaPg({ connectionString });

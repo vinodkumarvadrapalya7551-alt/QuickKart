@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import type { CatalogProduct } from "@/lib/demo-products";
+import { calculateOrderFees, formatPaise, MAX_CART_LINES, MAX_ITEM_QUANTITY } from "@/lib/orders/pricing";
 import CatalogAssistant from "@/components/catalog-assistant";
 
 const categories = ["All", "Fruits & Vegetables", "Dairy & Eggs", "Staples", "Snacks", "Health & Nutrition"];
@@ -28,6 +29,9 @@ type RazorpayResult = {
   razorpay_payment_id: string;
   razorpay_signature: string;
 };
+type PaymentStatus = "CONFIRMED" | "PAYMENT_AUTHORIZED" | "REFUND_PENDING" | "FAILED";
+type PendingPaymentVerification = { result: RazorpayResult; orderId: string };
+type CompletedPayment = { orderId: string; status: PaymentStatus };
 type RazorpayOptions = {
   key: string;
   amount: number;
@@ -85,7 +89,8 @@ export default function Storefront({ products: initialProducts }: { products: Ca
   const [paymentMethod, setPaymentMethod] = useState<"upi" | "card" | "">("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [completedOrder, setCompletedOrder] = useState("");
+  const [pendingPaymentVerification, setPendingPaymentVerification] = useState<PendingPaymentVerification | null>(null);
+  const [completedPayment, setCompletedPayment] = useState<CompletedPayment | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -142,11 +147,18 @@ export default function Storefront({ products: initialProducts }: { products: Ca
   }, [category, products, query]);
 
   const totalItems = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0);
-  const subtotal = products.reduce((sum, product) => sum + product.priceRupees * (cart[product.sku] || 0), 0);
+  const subtotalPaise = products.reduce(
+    (sum, product) => sum + Math.round(product.priceRupees * 100) * (cart[product.sku] || 0),
+    0,
+  );
+  const { deliveryPaise, handlingPaise } = calculateOrderFees(subtotalPaise);
+  const totalPaise = subtotalPaise + deliveryPaise + handlingPaise;
 
   function changeQuantity(sku: string, delta: number) {
     setCart((current) => {
       const quantity = (current[sku] || 0) + delta;
+      if (delta > 0 && quantity > MAX_ITEM_QUANTITY) return current;
+      if (delta > 0 && !current[sku] && Object.keys(current).length >= MAX_CART_LINES) return current;
       const next = { ...current };
       if (quantity <= 0) delete next[sku];
       else next[sku] = quantity;
@@ -163,6 +175,11 @@ export default function Storefront({ products: initialProducts }: { products: Ca
     tags: string[];
     category: { name: string };
   }) {
+    if ((cart[item.sku] || 0) >= MAX_ITEM_QUANTITY || (!cart[item.sku] && Object.keys(cart).length >= MAX_CART_LINES)) {
+      setMessage("Your cart has reached its item limit.");
+      return;
+    }
+    setMessage("");
     setProducts((current) => current.some((product) => product.sku === item.sku) ? current : [
       ...current,
       {
@@ -181,6 +198,7 @@ export default function Storefront({ products: initialProducts }: { products: Ca
 
   function beginCheckout() {
     setMessage("");
+    setCompletedPayment(null);
     if (!account) {
       setAccountMode("register");
       setAccountOpen(true);
@@ -192,6 +210,31 @@ export default function Storefront({ products: initialProducts }: { products: Ca
       phone: current.phone || account.phone.replace(/^\+91/, ""),
     }));
     setCheckoutOpen(true);
+  }
+
+  async function verifyPayment(result: RazorpayResult, orderId: string) {
+    setBusy(true);
+    setMessage("");
+    setPendingPaymentVerification({ result, orderId });
+    try {
+      const verified = await requestJson<{ status: PaymentStatus; orderId: string }>("/api/payments/razorpay/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(result),
+      });
+      setCompletedPayment(verified);
+      if (verified.status === "CONFIRMED") {
+        setCart({});
+        setPendingPaymentVerification(null);
+      } else if (verified.status === "REFUND_PENDING" || verified.status === "FAILED") {
+        setPendingPaymentVerification(null);
+      }
+      setCheckoutOpen(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Payment verification failed");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
@@ -256,23 +299,7 @@ export default function Storefront({ products: initialProducts }: { products: Ca
         order_id: paymentOrder.gatewayOrderId,
         prefill: { name: address.recipient, contact: `+91${address.phone}` },
         method: { upi: paymentMethod === "upi", card: paymentMethod === "card" },
-        handler: async (result) => {
-          setBusy(true);
-          try {
-            const verified = await requestJson<{ status: string; orderId: string }>("/api/payments/razorpay/verify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(result),
-            });
-            setCompletedOrder(`${verified.orderId} · ${verified.status.replaceAll("_", " ").toLowerCase()}`);
-            setCart({});
-            setCheckoutOpen(false);
-          } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Payment verification failed");
-          } finally {
-            setBusy(false);
-          }
-        },
+        handler: (result) => { void verifyPayment(result, paymentOrder.orderId); },
         modal: { ondismiss: () => setBusy(false) },
       });
       gateway.on("payment.failed", (result) => {
@@ -353,15 +380,15 @@ export default function Storefront({ products: initialProducts }: { products: Ca
               <h3>{product.name}</h3>
               <p className="product-unit">{product.unit}</p>
               <div className="product-purchase">
-                <div><strong>₹{product.priceRupees}</strong><del>₹{product.mrpRupees}</del></div>
+                <div><strong>{formatPaise(Math.round(product.priceRupees * 100))}</strong><del>{formatPaise(Math.round(product.mrpRupees * 100))}</del></div>
                 {cart[product.sku] ? (
                   <div className="quantity-picker">
                     <button type="button" aria-label={`Remove one ${product.name}`} onClick={() => changeQuantity(product.sku, -1)}>−</button>
                     <span>{cart[product.sku]}</span>
-                    <button type="button" aria-label={`Add one ${product.name}`} onClick={() => changeQuantity(product.sku, 1)}>+</button>
+                    <button type="button" aria-label={`Add one ${product.name}`} disabled={cart[product.sku] >= MAX_ITEM_QUANTITY} onClick={() => changeQuantity(product.sku, 1)}>+</button>
                   </div>
                 ) : (
-                  <button className="add-button" type="button" onClick={() => changeQuantity(product.sku, 1)}>ADD</button>
+                  <button className="add-button" type="button" disabled={Object.keys(cart).length >= MAX_CART_LINES} onClick={() => changeQuantity(product.sku, 1)}>ADD</button>
                 )}
               </div>
             </article>
@@ -371,14 +398,43 @@ export default function Storefront({ products: initialProducts }: { products: Ca
       </section>
 
       <aside className="cart-panel" id="cart" aria-live="polite">
-        <div><div><p className="eyebrow">YOUR CART</p><h2>{totalItems ? `${totalItems} item${totalItems === 1 ? "" : "s"} added` : "Ready when you are"}</h2></div><strong>₹{subtotal}</strong></div>
-        <p>{totalItems ? account ? "Delivery address and hosted payment are next." : "Create or sign in to your account to continue." : "Add a few fresh picks to start your order."}</p>
-        <button className="checkout-button" type="button" disabled={!totalItems || busy} onClick={beginCheckout}>
-          {totalItems ? `Continue · ₹${subtotal}` : "Add products to continue"}
+        <div><div><p className="eyebrow">YOUR CART</p><h2>{totalItems ? `${totalItems} item${totalItems === 1 ? "" : "s"} added` : "Ready when you are"}</h2></div><strong>{formatPaise(totalPaise)}</strong></div>
+        <p>{totalItems ? `Includes ${formatPaise(deliveryPaise)} delivery and ${formatPaise(handlingPaise)} handling. ${account ? "Delivery address and hosted payment are next." : "Create or sign in to your account to continue."}` : "Add a few fresh picks to start your order."}</p>
+        <button className="checkout-button" type="button" disabled={!totalItems || busy || Boolean(pendingPaymentVerification) || completedPayment?.status === "PAYMENT_AUTHORIZED" || completedPayment?.status === "REFUND_PENDING"} onClick={beginCheckout}>
+          {pendingPaymentVerification || completedPayment?.status === "PAYMENT_AUTHORIZED" || completedPayment?.status === "REFUND_PENDING"
+            ? "Resolve payment status first"
+            : totalItems ? `Continue · ${formatPaise(totalPaise)}` : "Add products to continue"}
         </button>
       </aside>
       {message && !accountOpen && !checkoutOpen && <p className="global-message" role="alert">{message}</p>}
-      {completedOrder && <section className="order-success" role="status"><strong>Payment status</strong><p>{completedOrder}</p><small>The order status is confirmed by the payment service.</small><button type="button" onClick={() => setCompletedOrder("")}>Dismiss</button></section>}
+      {(completedPayment || pendingPaymentVerification) && (
+        <section className="order-success" role="status">
+          <strong>{pendingPaymentVerification ? "Payment verification pending" : completedPayment?.status === "CONFIRMED" ? "Order confirmed" : "Payment needs attention"}</strong>
+          <p>
+            {pendingPaymentVerification
+              ? `Order ${pendingPaymentVerification.orderId} · check payment status`
+              : `Order ${completedPayment?.orderId} · ${completedPayment?.status.replaceAll("_", " ").toLowerCase()}`}
+          </p>
+          <small>
+            {pendingPaymentVerification
+              ? "Do not start another payment. Retry verification to check the latest payment status."
+              : completedPayment?.status === "CONFIRMED"
+                ? "Payment was captured and the order is confirmed."
+                : completedPayment?.status === "PAYMENT_AUTHORIZED"
+                  ? "Payment is authorized but not yet captured. Do not retry; check the status again shortly."
+                  : completedPayment?.status === "REFUND_PENDING"
+                    ? "Payment was captured but the order was not confirmed. A refund is pending; do not retry payment."
+                    : "Payment failed and the order was cancelled. Your cart is unchanged, so you can try again."}
+          </small>
+          {pendingPaymentVerification ? (
+            <button type="button" disabled={busy} onClick={() => void verifyPayment(pendingPaymentVerification.result, pendingPaymentVerification.orderId)}>
+              {busy ? "Checking…" : "Check payment status"}
+            </button>
+          ) : (
+            <button type="button" onClick={() => setCompletedPayment(null)}>{completedPayment?.status === "CONFIRMED" ? "Dismiss" : "I understand"}</button>
+          )}
+        </section>
+      )}
 
       {(accountOpen || checkoutOpen) && <div className="modal-backdrop" onClick={() => { setAccountOpen(false); setCheckoutOpen(false); setAccountPassword(""); setMessage(""); }} />}
       {accountOpen && (
@@ -422,9 +478,14 @@ export default function Storefront({ products: initialProducts }: { products: Ca
               <label><input type="radio" name="payment-method" checked={paymentMethod === "upi"} onChange={() => setPaymentMethod("upi")} required /> UPI</label>
               <label><input type="radio" name="payment-method" checked={paymentMethod === "card"} onChange={() => setPaymentMethod("card")} required /> Credit / debit card</label>
             </fieldset>
-            <p className="payment-summary">Order total <strong>₹{subtotal}</strong></p>
+            <div className="payment-breakdown">
+              <p><span>Items</span><strong>{formatPaise(subtotalPaise)}</strong></p>
+              <p><span>Delivery</span><strong>{deliveryPaise ? formatPaise(deliveryPaise) : "Free"}</strong></p>
+              <p><span>Handling</span><strong>{formatPaise(handlingPaise)}</strong></p>
+              <p className="payment-total"><span>Order total</span><strong>{formatPaise(totalPaise)}</strong></p>
+            </div>
             {message && <p className="form-message field-wide" role="alert">{message}</p>}
-            <button className="checkout-button field-wide" disabled={busy}>{busy ? "Connecting to payment…" : `Pay ₹${subtotal} securely`}</button>
+            <button className="checkout-button field-wide" disabled={busy || Boolean(pendingPaymentVerification)}>{busy ? "Connecting to payment…" : `Pay ${formatPaise(totalPaise)} securely`}</button>
           </form>
           <small className="demo-caption">Requires Razorpay test/live credentials and configured webhook. The app does not simulate or claim a successful charge.</small>
         </section>
