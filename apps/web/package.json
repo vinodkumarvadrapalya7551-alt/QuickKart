@@ -7,6 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
+    "test": "tsx --test src/proxy.test.ts",
     "typecheck": "prisma generate && tsc --noEmit",
     "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
     "notifications:dispatch": "tsx scripts/dispatch-notifications.ts",

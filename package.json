@@ -11,6 +11,7 @@
     "dev": "npm run dev --workspace @quickkart/web",
     "build": "npm run build --workspace @quickkart/web",
     "lint": "npm run lint --workspace @quickkart/web",
+    "test": "npm run test --workspace @quickkart/web",
     "typecheck": "npm run typecheck --workspace @quickkart/web",
     "db:generate": "npm run db:generate --workspace @quickkart/web",
     "db:migrate": "npm run db:migrate --workspace @quickkart/web",

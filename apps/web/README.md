@@ -18,6 +18,8 @@ The Compose credentials are for loopback-only local development; never reuse the
 
 Create a managed PostgreSQL database (for example, Neon through the Vercel Marketplace) and set its server-side `DATABASE_URL` in the Vercel project's environment variables. Use the production database URL, not the loopback-only URL in `.env.example`; add a separate database URL for Preview deployments if those deployments need persistent accounts. Keep the URL secret.
 
+The API proxy automatically allows Vercel's deployment and production domains. If the site uses a custom domain, set `APP_ORIGIN` to its exact HTTPS origin (for example, `https://shop.example.com`). Add other trusted browser origins to `CORS_ALLOWED_ORIGINS` as a comma-separated list.
+
 The build generates Prisma Client and does not need a database connection. The deployed sign-up and sign-in routes do need a reachable database at runtime. Before directing users to the app, apply the checked-in schema migration with `npm run db:deploy` from the repository root, using the target database's `DATABASE_URL` (for example, in the uncommitted `apps/web/.env.local`). `db:migrate` is for local development.
 
 ## Security status
