@@ -14,6 +14,12 @@ Requirements: Node.js 20.9 or newer, npm, and Docker Desktop (for PostgreSQL and
 
 The Compose credentials are for loopback-only local development; never reuse them outside a developer workstation. For a production deployment, terminate HTTPS at a trusted edge/reverse proxy, keep the app and data services on private networks, use managed secrets, and replace every local/mock integration with an approved provider.
 
+## Vercel deployment
+
+Create a managed PostgreSQL database (for example, Neon through the Vercel Marketplace) and set its server-side `DATABASE_URL` in the Vercel project's environment variables. Use the production database URL, not the loopback-only URL in `.env.example`; add a separate database URL for Preview deployments if those deployments need persistent accounts. Keep the URL secret.
+
+The build generates Prisma Client and does not need a database connection. The deployed sign-up and sign-in routes do need a reachable database at runtime. Before directing users to the app, apply the checked-in schema migration with `npm run db:deploy` from the repository root, using the target database's `DATABASE_URL` (for example, in the uncommitted `apps/web/.env.local`). `db:migrate` is for local development.
+
 ## Security status
 
 The app sends HSTS and baseline browser security headers in production and redirects requests to HTTPS. Production startup and operational readiness still depend on configuring a trusted proxy, provider credentials, session signing keys, admin MFA/IP allow-lists, monitoring, backups, and migrations. The proxy must overwrite `CF-Connecting-IP` or `X-Real-IP`, the application intentionally ignores the spoofable `X-Forwarded-For` chain, and the origin must not be directly reachable around that proxy. In development, sessions use process-local memory, rate limits fall back to process-local memory when Redis is unavailable, and a missing session secret is generated in memory. Those development values are lost when the server restarts; production continues to require Redis and an explicitly configured session secret.

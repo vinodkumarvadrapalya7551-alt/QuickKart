@@ -14,6 +14,7 @@
     "typecheck": "npm run typecheck --workspace @quickkart/web",
     "db:generate": "npm run db:generate --workspace @quickkart/web",
     "db:migrate": "npm run db:migrate --workspace @quickkart/web",
+    "db:deploy": "npm run db:deploy --workspace @quickkart/web",
     "db:seed": "npm run db:seed --workspace @quickkart/web"
   },
   "allowScripts": {
